@@ -16,6 +16,9 @@ struct Session {
     let start: Date
     private(set) var lastFix: Date?
     private(set) var lastBackgroundFix: Date?
+    private(set) var backgroundResult: Result?
+    private(set) var backgroundStart: Date?
+    private(set) var backgroundMisses = 0
     private(set) var lastMatch: Date?
     private(set) var backgroundMatches = 0
     private(set) var count = 0
@@ -25,6 +28,14 @@ struct Session {
     private var result = Result.waiting
 
     init(start: Date) { self.start = start }
+
+    mutating func beginBackground(at time: Date) {
+        backgroundStart = time
+        backgroundResult = nil
+        lastBackgroundFix = nil
+        backgroundMatches = 0
+        backgroundMisses = 0
+    }
 
     func status(at now: Date) -> Result {
         guard let lastFix else { return .waiting }
@@ -53,7 +64,9 @@ struct Session {
         if let backgroundSince, time >= backgroundSince,
            received.timeIntervalSince(time) <= Self.freshness {
             lastBackgroundFix = time
+            backgroundResult = result
             if result == .near { backgroundMatches += 1 }
+            if result == .away { backgroundMisses += 1 }
         }
     }
 }

@@ -43,8 +43,13 @@ final class Monitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func sceneChanged(_ phase: ScenePhase) {
-        if phase == .background && running { backgroundSince = Date() }
-        if phase == .active { backgroundSince = nil }
+        if phase == .background && running {
+            let now = Date()
+            backgroundSince = now
+            session?.beginBackground(at: now)
+        } else {
+            backgroundSince = nil
+        }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -108,6 +113,15 @@ struct CheckView: View {
                     Text("Checks location while open or locked until stopped or interrupted. This button only controls monitoring. Change or clear the test pin in Xcode.")
                 }
                 if let run = monitor.session {
+                    if let start = run.backgroundStart {
+                        Section("Latest background interval") {
+                            Text(run.backgroundResult?.rawValue ?? "No fresh background fix")
+                                .font(.headline)
+                            LabeledContent("Began", value: time(start))
+                            LabeledContent("Last background fix", value: time(run.lastBackgroundFix))
+                            LabeledContent("At pin / outside", value: "\(run.backgroundMatches) / \(run.backgroundMisses)")
+                        }.monospacedDigit()
+                    }
                     Section("Latest session") {
                         LabeledContent("Started", value: time(run.start))
                         LabeledContent("Last fix", value: time(run.lastFix))
@@ -116,8 +130,6 @@ struct CheckView: View {
                         LabeledContent("Accuracy", value: run.accuracy.map { "±\($0.formatted(.number.precision(.fractionLength(0)))) m" } ?? "—")
                         LabeledContent("Fixes", value: "\(run.count)")
                         LabeledContent("Longest gap to a fix", value: "\(Int(run.largestGap)) s")
-                        LabeledContent("Last background fix", value: time(run.lastBackgroundFix))
-                        LabeledContent("Background matches", value: "\(run.backgroundMatches)")
                     }.monospacedDigit()
                 }
                 Section("Find My • People") {

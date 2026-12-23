@@ -9,12 +9,25 @@ the Devices tab and an old pin are insufficient evidence.
 | Check | Observation |
 | --- | --- |
 | Build | Xcode 26.6 with iOS 26.5 SDK built the simulator app and signed the iPhone app. The signature passed verification. |
-| Device connection | Xcode reached a paired iPhone 15 Pro Max running 26.6.2 with Developer Mode enabled. The reported transport was local network. |
+| Device connection | Xcode reached a paired iPhone 15 Pro Max running iOS 26.6.2 with Developer Mode enabled. CoreDevice initially reported a network connection and then confirmed wired USB before the live test. |
 | Device install | The first attempt hit the free-profile app limit. Installation succeeded on retry. After an initial launch denial, Xcode confirmed version 0.1 (1) installed and the iGPS process running. |
 | Session checks | Passed on the Mac. |
 | iOS 26.5 simulator, iPhone 17 Pro Max | Brooklyn matched with a positive simulation flag. A Bronx point was outside the area. A single old fix became stale. Denied access stopped the check. |
 | Simulator background | With Settings in front, a new Brooklyn fix arrived in the background. The same iGPS process showed matching background and pin timestamps on return. |
-| Physical location fix, locked, recipient, cellular and restore | Pending. No device location override or change to sharing has been made. |
+| Physical baseline | The tester reported “Outside the test area” on the iPhone before simulation. |
+| Xcode attached, unlocked | After Xcode selected Brooklyn, the tester reported “At the test pin” and the recipient saw Brooklyn in Find My → People. This is one observed change on this configuration. |
+| First lock | The recipient saw the actual location return after locking. This failed the persistence requirement. The cause is unknown. |
+| First restore | Xcode's “Don’t Simulate Location” cleared the indicator. The tester confirmed normal local and recipient readings after unlocking. |
+| Second trial, lock before simulation | Starting from the normal baseline, the tester locked the phone before the Mac selected Brooklyn. During the short locked check, the recipient reported Brooklyn with a fresh timestamp. On unlock, iGPS showed “At the test pin” for the background interval. |
+| Second restore | Xcode cleared the override. The tester confirmed normal readings on both phones before the debug session was stopped. |
+| Standalone and cellular | Untested. The source for this run was the Mac debugger. A wireless debugging connection still depends on the Mac. |
+
+**Decision so far.** A Mac-assisted change reached the recipient while locked
+in one short trial. Keeping an existing simulation through the transition to
+lock failed in the first trial. These test different behaviors. The second
+build also added background reporting. We cannot attribute the different
+outcomes to lock order alone. Treat actual location disclosure as possible
+at any time. Do not promise uninterrupted sharing or phone-only operation.
 
 ## Reading the results
 
@@ -26,7 +39,9 @@ the Devices tab and an old pin are insufficient evidence.
   negative flag does not prove that the location is genuine.
 - Background matches count fresh fixes delivered after the app entered the
   background. A background callback cannot distinguish a screen lock from
-  switching apps. Log lock and unlock times independently.
+  switching apps. Log lock and unlock times independently. The latest background
+  interval resets each time iGPS enters the background. Read it before leaving
+  iGPS again. An empty interval is inconclusive.
 - The longest gap ends at the last delivered fix. Check the last fix time for
   the current gap. If the app restarts, record the interruption.
 
@@ -56,11 +71,11 @@ addresses. If a recipient is unavailable, mark the People result unverified.
    readings locally and with the recipient. If the location is still wrong,
    restart the phone and recheck. Stop the monitor after verification.
 
-Fill one row per observation. Use relative times and broad match results.
-
-| Elapsed | Connection | Locked | Local fix age / match | Recipient update age / match | Notes |
-| --- | --- | --- | --- | --- | --- |
-| 0 min | Baseline | No | Pending | Pending | |
+For repeatability, alternate the two lock orders on the same build with a
+confirmed return to baseline between runs. Record elapsed time, connection,
+last background fix time, recipient match and update age. Check the recipient
+before unlocking. A fix arriving after the phone is already locked tests
+delivery. Rechecking an earlier pin through a lock tests persistence.
 
 **Decision rule.** A successful Mac test only establishes Mac-assisted behavior.
 Standalone success requires a fresh change initiated away from the Mac and
