@@ -1,0 +1,8 @@
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = com.melv223.igps.probe
+INFOPLIST_FILE = iGPS/Info.plist
+TARGETED_DEVICE_FAMILY = 1
+PRODUCT_NAME = $(TARGET_NAME)
+
+// This optional file keeps the computer's development team out of source control.
+#include? "Local.xcconfig"
